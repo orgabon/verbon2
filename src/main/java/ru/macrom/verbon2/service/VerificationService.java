@@ -35,25 +35,32 @@ public class VerificationService {
     
     @Transactional
     public String sendVerificationCode(String phoneNumber) {
+        try {
         // Проверяем лимит запросов
-        LocalDateTime oneHourAgo = LocalDateTime.now().minusHours(1);
-        int recentAttempts = verificationCodeRepository.countByPhoneNumberAndCreatedAtAfter(
-            phoneNumber, oneHourAgo);
-        
-        if (recentAttempts >= MAX_ATTEMPTS_PER_HOUR) {
-            throw new RuntimeException("Too many attempts. Please try again later.");
+            LocalDateTime oneHourAgo = LocalDateTime.now().minusHours(1);
+            int recentAttempts = verificationCodeRepository.countByPhoneNumberAndCreatedAtAfter(
+                phoneNumber, oneHourAgo);
+            
+            if (recentAttempts >= MAX_ATTEMPTS_PER_HOUR) {
+                throw new RuntimeException("Слишком много запросов. Попробуйте позже.");
+            }
+            
+            // Генерируем код
+            String code = smsService.generateVerificationCode();
+            
+            // Отправляем SMS через SMSC
+            smsService.sendVerificationCode(phoneNumber, code);
+            
+            // Сохраняем код в базу
+            VerificationCode verificationCode = new VerificationCode(
+                phoneNumber, code, CODE_EXPIRATION_MINUTES);
+            verificationCodeRepository.save(verificationCode);
+            
+            return "Код отправлен на номер " + phoneNumber;
+            
+        } catch (Exception e) {
+            throw new RuntimeException("Ошибка отправки SMS: " + e.getMessage());
         }
-        
-        // Генерируем и отправляем код
-        String code = smsService.generateVerificationCode();
-        smsService.sendVerificationCode(phoneNumber, code);
-        
-        // Сохраняем код в базу
-        VerificationCode verificationCode = new VerificationCode(
-            phoneNumber, code, CODE_EXPIRATION_MINUTES);
-        verificationCodeRepository.save(verificationCode);
-        
-        return code; // В production лучше не возвращать код
     }
     
     @Transactional

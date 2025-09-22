@@ -28,10 +28,10 @@ public class AuthController {
     public ResponseEntity<?> requestVerificationCode(@RequestBody Map<String, String> request) {
         try {
             String phoneNumber = request.get("phoneNumber");
-            verificationService.sendVerificationCode(phoneNumber);
+            String result = verificationService.sendVerificationCode(phoneNumber);
             
             Map<String, String> response = new HashMap<>();
-            response.put("message", "Verification code sent");
+            response.put("message", result);
             return ResponseEntity.ok(response);
             
         } catch (Exception e) {
